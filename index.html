@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>MEA Technician · ช่างตรวจสอบไฟฟ้า</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.min.css"/>
+<link href="https://fonts.googleapis.com/css2?family=Mitr:wght@400;600;700&family=Sarabun:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --org:#ea6500;--org2:#f97316;--amb:#fbbf24;
+  --org-light:#fff7ed;--org-mid:#fed7aa;--border:#ffe0b8;
+  --bg:#f8f4f0;--card:#ffffff;
+  --text:#2d1500;--text-dim:#7c4010;--muted:#a3602a;
+  --green:#16a34a;--green-light:#dcfce7;
+  --red:#dc2626;--red-light:#fee2e2;
+  --blue:#2563eb;--blue-light:#dbeafe;
+  --yellow-light:#fef9c3;--yellow:#854d0e;
+  --nav-h:62px;--top-h:52px;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+body{font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;max-width:480px;margin:0 auto;position:relative;}
+
+/* ─── LOGIN ─── */
+#login-screen{
+  position:fixed;inset:0;z-index:9999;max-width:480px;margin:0 auto;
+  background:linear-gradient(160deg,var(--org) 0%,#ff6200 50%,var(--amb) 100%);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;
+}
+.login-icon{font-size:52px;margin-bottom:8px;}
+.login-title{font-family:'Mitr',sans-serif;font-size:22px;font-weight:700;color:white;margin-bottom:4px;}
+.login-sub{font-size:13px;color:rgba(255,255,255,0.75);margin-bottom:32px;text-align:center;line-height:1.6;}
+.login-box{background:white;border-radius:20px;padding:24px 20px;width:100%;box-shadow:0 20px 50px rgba(0,0,0,0.2);}
+.login-label{font-size:12px;font-weight:700;color:var(--text-dim);margin-bottom:5px;display:block;}
+.login-input{
+  width:100%;padding:12px 14px;border:1.5px solid var(--border);
+  border-radius:10px;font-size:15px;font-family:'Sarabun',sans-serif;
+  color:var(--text);background:var(--org-light);margin-bottom:14px;
+  outline:none;transition:border-color 0.2s;letter-spacing:1px;
+}
+.login-input:focus{border-color:var(--org);}
+.login-hint{font-size:11px;color:var(--muted);margin-top:-10px;margin-bottom:14px;line-height:1.5;}
+.login-btn{
+  width:100%;padding:14px;background:linear-gradient(135deg,var(--org),var(--org2));
+  color:white;border:none;border-radius:12px;font-size:16px;font-weight:700;
+  font-family:'Mitr',sans-serif;cursor:pointer;box-shadow:0 4px 16px rgba(234,101,0,0.4);
+}
+.login-err{font-size:12px;color:var(--red);text-align:center;margin-top:10px;display:none;font-weight:600;}
+
+/* ─── APP SHELL ─── */
+#app{display:none;min-height:100vh;}
+.topbar{
+  position:fixed;top:0;left:0;right:0;max-width:480px;margin:0 auto;
+  height:var(--top-h);z-index:100;
+  background:linear-gradient(135deg,var(--org),var(--org2));
+  display:flex;align-items:center;padding:0 16px;gap:10px;
+  box-shadow:0 2px 16px rgba(234,101,0,0.35);
+}
+.topbar-logo{width:30px;height:30px;border-radius:8px;background:rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center;font-size:16px;border:1px solid rgba(255,255,255,0.3);flex-shrink:0;}
+.topbar-title{font-family:'Mitr',sans-serif;font-size:14px;font-weight:700;color:white;flex:1;}
+.topbar-sub{font-size:10px;color:rgba(255,255,255,0.65);}
+.topbar-av{width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,0.2);border:2px solid rgba(255,255,255,0.4);display:flex;align-items:center;justify-content:center;font-size:15px;cursor:pointer;flex-shrink:0;}
+
+/* ─── BOTTOM NAV ─── */
+.bottom-nav{
+  position:fixed;bottom:0;left:0;right:0;max-width:480px;margin:0 auto;
+  height:var(--nav-h);background:white;
+  border-top:1px solid var(--border);
+  box-shadow:0 -4px 20px rgba(234,101,0,0.1);
+  display:flex;z-index:100;
+}
+.bn-item{
+  flex:1;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:3px;cursor:pointer;
+  font-size:10px;font-weight:700;color:var(--muted);
+  transition:color 0.15s;position:relative;padding-bottom:2px;
+}
+.bn-item.active{color:var(--org);}
+.bn-item .bn-icon{font-size:22px;line-height:1;}
+.bn-dot{position:absolute;top:6px;right:calc(50% - 16px);width:8px;height:8px;border-radius:50%;background:var(--org);border:2px solid white;}
+
+/* ─── MAIN CONTENT ─── */
+.main{margin-top:var(--top-h);padding-bottom:calc(var(--nav-h) + 8px);min-height:calc(100vh - var(--top-h));}
+.page{display:none;}
+.page.active{display:block;}
+
+/* ─── SECTION HEADER ─── */
+.sec-header{padding:16px 16px 8px;}
+.sec-title{font-family:'Mitr',sans-serif;font-size:18px;font-weight:700;color:var(--text);}
+.sec-sub{font-size:12px;color:var(--muted);margin-top:2px;}
+
+/* ─── CARDS ─── */
+.card{background:white;border-radius:14px;border:1px solid var(--border);overflow:hidden;margin:0 16px 12px;}
+.card-head{padding:12px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.card-title{font-family:'Mitr',sans-serif;font-size:13px;font-weight:700;color:var(--text);}
+
+/* ─── STAT ROW ─── */
+.stat-row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:0 16px 12px;}
+.stat-mini{background:white;border-radius:12px;border:1px solid var(--border);padding:12px 10px;text-align:center;}
+.stat-mini-num{font-family:'Mitr',sans-serif;font-size:22px;font-weight:700;color:var(--org);}
+.stat-mini-label{font-size:10px;color:var(--muted);font-weight:700;margin-top:2px;}
+.stat-mini.green .stat-mini-num{color:var(--green);}
+.stat-mini.blue .stat-mini-num{color:var(--blue);}
+
+/* ─── JOB CARD ─── */
+.job-card{
+  background:white;border-radius:14px;border:1px solid var(--border);
+  margin:0 16px 12px;overflow:hidden;cursor:pointer;
+  transition:box-shadow 0.2s;
+}
+.job-card:hover{box-shadow:0 4px 20px rgba(234,101,0,0.15);}
+.job-card.active-job{border-color:var(--org);border-width:2px;}
+.job-card-head{
+  padding:12px 14px;display:flex;align-items:center;gap:10px;
+  border-bottom:1px solid var(--border);
+}
+.job-num{font-family:'Mitr',sans-serif;font-size:12px;font-weight:700;color:var(--org);}
+.job-type{font-size:11px;color:var(--muted);}
+.job-body{padding:12px 14px;}
+.job-row{display:flex;align-items:flex-start;gap:8px;margin-bottom:6px;}
+.job-row:last-child{margin-bottom:0;}
+.job-icon{font-size:14px;flex-shrink:0;margin-top:1px;}
+.job-label{font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.5px;}
+.job-val{font-size:13px;color:var(--text);margin-top:1px;}
+.job-foot{padding:10px 14px;background:var(--org-light);display:flex;align-items:center;justify-content:space-between;}
+.job-meter{font-size:11px;color:var(--muted);}
+.job-meter b{color:var(--org);}
+
+/* ─── BADGE ─── */
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:700;white-space:nowrap;}
+.badge-new{background:var(--red-light);color:var(--red);}
+.badge-travel{background:var(--blue-light);color:var(--blue);}
+.badge-inspect{background:var(--yellow-light);color:var(--yellow);}
+.badge-done{background:var(--green-light);color:var(--green);}
+.badge-wait{background:#fef9c3;color:#854d0e;}
+
+/* ─── BTN ─── */
+.btn{padding:10px 20px;border-radius:10px;font-size:13px;font-weight:700;font-family:'Sarabun',sans-serif;cursor:pointer;transition:all 0.2s;border:none;display:inline-flex;align-items:center;gap:6px;}
+.btn-primary{background:linear-gradient(135deg,var(--org),var(--org2));color:white;box-shadow:0 3px 10px rgba(234,101,0,0.3);}
+.btn-block{width:100%;justify-content:center;}
+.btn-outline{background:var(--org-light);color:var(--org);border:1.5px solid var(--border);}
+.btn-green{background:var(--green);color:white;}
+.btn-sm{padding:6px 14px;font-size:12px;}
+
+/* ─── MAP PAGE ─── */
+#tech-map{height:calc(100vh - var(--top-h) - var(--nav-h) - 180px);min-height:260px;}
+.map-info-bar{padding:10px 14px;background:white;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.map-eta{font-family:'Mitr',sans-serif;font-size:20px;font-weight:700;color:var(--org);}
+.map-dist{font-size:12px;color:var(--muted);}
+.map-cname{font-size:12px;color:var(--text);font-weight:600;}
+.leaflet-tile-pane{filter:saturate(0.85) brightness(1.05);}
+.map-status-bar{padding:10px 14px;background:var(--org-light);border-top:1px solid var(--border);}
+
+/* ─── STATUS STEPPER ─── */
+.stepper{display:flex;align-items:center;padding:14px 16px;}
+.step{display:flex;flex-direction:column;align-items:center;gap:4px;flex:1;}
+.step-dot{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;transition:all 0.3s;}
+.step-dot.done{background:var(--org);color:white;box-shadow:0 2px 8px rgba(234,101,0,0.4);}
+.step-dot.active{background:white;border:2.5px solid var(--org);color:var(--org);animation:pulse 1.5s infinite;}
+.step-dot.pend{background:var(--org-light);border:2px solid var(--border);color:var(--muted);}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(234,101,0,0.4)}50%{box-shadow:0 0 0 6px rgba(234,101,0,0)}}
+.step-line{flex:1;height:2px;margin-top:-15px;}
+.step-line.done{background:var(--org);}
+.step-line.pend{background:var(--border);}
+.step-label{font-size:9px;color:var(--muted);text-align:center;line-height:1.3;}
+.step-label.active-lbl{color:var(--org);font-weight:700;}
+
+/* ─── ACTION BUTTONS ─── */
+.action-row{display:flex;gap:10px;padding:12px 16px;}
+.action-row .btn{flex:1;justify-content:center;}
+
+/* ─── FORM ─── */
+.form-section{padding:14px 16px;}
+.form-label{font-size:12px;font-weight:700;color:var(--text-dim);margin-bottom:5px;display:block;}
+.form-input,.form-select,.form-textarea{
+  width:100%;padding:10px 12px;border:1.5px solid var(--border);
+  border-radius:10px;font-size:14px;font-family:'Sarabun',sans-serif;
+  color:var(--text);background:var(--org-light);outline:none;
+  transition:border-color 0.2s;margin-bottom:12px;
+}
+.form-input:focus,.form-select:focus,.form-textarea:focus{border-color:var(--org);}
+.form-textarea{resize:none;min-height:80px;}
+
+/* ─── CHECKLIST ─── */
+.checklist{padding:0 16px 4px;}
+.check-item{
+  display:flex;align-items:center;gap:12px;padding:12px 14px;
+  background:white;border-radius:12px;border:1px solid var(--border);
+  margin-bottom:8px;cursor:pointer;transition:border-color 0.2s;
+}
+.check-item.checked{border-color:var(--org);background:var(--org-light);}
+.check-box{width:22px;height:22px;border-radius:6px;border:2px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0;transition:all 0.2s;}
+.check-item.checked .check-box{background:var(--org);border-color:var(--org);color:white;}
+.check-name{font-size:13px;font-weight:600;color:var(--text);flex:1;}
+.check-result{margin-left:auto;}
+
+/* ─── RESULT RADIO ─── */
+.result-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px;}
+.result-btn{
+  padding:10px 6px;border-radius:10px;border:2px solid var(--border);
+  background:white;text-align:center;cursor:pointer;transition:all 0.2s;
+  font-size:12px;font-weight:700;color:var(--muted);
+}
+.result-btn.sel-pass{border-color:var(--green);background:var(--green-light);color:var(--green);}
+.result-btn.sel-fail{border-color:var(--red);background:var(--red-light);color:var(--red);}
+.result-btn.sel-fix{border-color:#f59e0b;background:#fef9c3;color:#92400e;}
+
+/* ─── PROFILE ─── */
+.profile-hero{background:linear-gradient(135deg,var(--org),var(--org2));padding:28px 20px 20px;text-align:center;}
+.profile-av{width:72px;height:72px;border-radius:50%;background:rgba(255,255,255,0.2);border:3px solid rgba(255,255,255,0.5);display:flex;align-items:center;justify-content:center;font-size:34px;margin:0 auto 10px;}
+.profile-name{font-family:'Mitr',sans-serif;font-size:18px;font-weight:700;color:white;}
+.profile-id{font-size:12px;color:rgba(255,255,255,0.7);margin-top:3px;}
+.profile-license{font-size:11px;color:rgba(255,255,255,0.6);margin-top:2px;}
+.profile-row{display:flex;align-items:center;gap:12px;padding:13px 16px;border-bottom:1px solid var(--border);background:white;}
+.profile-row-icon{font-size:18px;width:24px;text-align:center;flex-shrink:0;}
+.profile-row-label{font-size:11px;color:var(--muted);font-weight:700;}
+.profile-row-val{font-size:13px;color:var(--text);margin-top:1px;}
+
+/* ─── HISTORY ─── */
+.hist-item{display:flex;align-items:center;gap:12px;padding:12px 16px;background:white;border-bottom:1px solid var(--border);}
+.hist-icon{width:36px;height:36px;border-radius:10px;background:var(--green-light);display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;}
+.hist-id{font-size:12px;font-weight:700;color:var(--org);}
+.hist-name{font-size:13px;color:var(--text);}
+.hist-time{font-size:11px;color:var(--muted);}
+.hist-right{margin-left:auto;text-align:right;}
+
+/* ─── MODAL ─── */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:500;display:none;align-items:flex-end;justify-content:center;max-width:480px;margin:0 auto;}
+.modal-overlay.show{display:flex;}
+.modal{background:white;border-radius:20px 20px 0 0;width:100%;max-height:85vh;overflow-y:auto;padding-bottom:env(safe-area-inset-bottom);}
+.modal-handle{width:40px;height:4px;background:var(--border);border-radius:2px;margin:10px auto 0;}
+.modal-head{padding:16px 18px 10px;display:flex;align-items:center;justify-content:space-between;}
+.modal-title{font-family:'Mitr',sans-serif;font-size:16px;font-weight:700;color:var(--text);}
+.modal-close{background:none;border:none;font-size:22px;cursor:pointer;color:var(--muted);}
+
+/* ─── TOAST ─── */
+.toast-wrap{position:fixed;top:58px;left:8px;right:8px;z-index:9000;display:flex;flex-direction:column;gap:8px;max-width:480px;margin:0 auto;}
+.toast-item{background:white;border-radius:12px;padding:12px 14px;box-shadow:0 6px 24px rgba(0,0,0,0.15);display:flex;align-items:center;gap:10px;border-left:4px solid var(--org);animation:slideDown 0.3s ease;}
+@keyframes slideDown{from{transform:translateY(-20px);opacity:0}to{transform:translateY(0);opacity:1}}
+.toast-msg{font-size:13px;font-weight:600;color:var(--text);}
+.toast-sub{font-size:11px;color:var(--muted);}
+
+/* ─── EMPTY STATE ─── */
+.empty{text-align:center;padding:40px 20px;color:var(--muted);}
+.empty-icon{font-size:48px;margin-bottom:10px;}
+.empty-txt{font-family:'Mitr',sans-serif;font-size:15px;color:var(--text-dim);}
+.empty-sub{font-size:12px;margin-top:4px;}
+
+/* divider */
+.divider{height:8px;background:var(--bg);}
+</style>
+</head>
+<body>
+
+<!-- ══════════ LOGIN ══════════ -->
+<div id="login-screen">
+  <div class="login-icon">⚡</div>
+  <div class="login-title">MEA Technician</div>
+  <div class="login-sub">ระบบจัดการงานช่างตรวจสอบไฟฟ้า<br>การไฟฟ้านครหลวง เขตลาดกระบัง</div>
+  <div class="login-box">
+    <label class="login-label">รหัสพนักงาน (7 หลัก)</label>
+    <input class="login-input" id="inp-empid" type="number" placeholder="เช่น 1234567" maxlength="7" value="1234567"/>
+    <label class="login-label">รหัสผ่าน (4 ตัวท้ายของรหัสพนักงาน)</label>
+    <input class="login-input" id="inp-pass" type="password" placeholder="เช่น 4567" maxlength="4" value="4567"/>
+    <div class="login-hint">* รหัสผ่านเริ่มต้น = 4 ตัวท้ายของรหัสพนักงาน</div>
+    <button class="login-btn" onclick="doLogin()">เข้าสู่ระบบ</button>
+    <div class="login-err" id="login-err">❌ รหัสพนักงานหรือรหัสผ่านไม่ถูกต้อง</div>
+  </div>
+</div>
+
+<!-- ══════════ APP ══════════ -->
+<div id="app">
+
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <div class="topbar-logo">⚡</div>
+    <div style="flex:1;">
+      <div class="topbar-title" id="topbar-name">ช่างตรวจสอบไฟฟ้า</div>
+      <div class="topbar-sub">การไฟฟ้านครหลวง เขตลาดกระบัง</div>
+    </div>
+    <div class="topbar-av" onclick="showPage('profile');setBN('profile')">👷</div>
+  </div>
+
+  <!-- ── PAGE: งานของฉัน ── -->
+  <div class="page active" id="page-jobs">
+    <div class="sec-header">
+      <div class="sec-title" id="jobs-greeting">สวัสดี 👋</div>
+      <div class="sec-sub" id="jobs-date">—</div>
+    </div>
+
+    <div class="stat-row">
+      <div class="stat-mini"><div class="stat-mini-num" id="st-total">3</div><div class="stat-mini-label">งานวันนี้</div></div>
+      <div class="stat-mini blue"><div class="stat-mini-num" id="st-prog">1</div><div class="stat-mini-label">กำลังทำ</div></div>
+      <div class="stat-mini green"><div class="stat-mini-num" id="st-done">1</div><div class="stat-mini-label">เสร็จแล้ว</div></div>
+    </div>
+
+    <div id="job-list"></div>
+  </div>
+
+  <!-- ── PAGE: แผนที่นำทาง ── -->
+  <div class="page" id="page-map">
+    <div class="map-info-bar">
+      <div>
+        <div style="font-size:11px;color:var(--muted);font-weight:700;">กำลังเดินทางไป</div>
+        <div class="map-cname" id="map-cname">—</div>
+      </div>
+      <div style="text-align:right;">
+        <div class="map-eta" id="map-eta">— นาที</div>
+        <div class="map-dist" id="map-dist">—</div>
+      </div>
+    </div>
+
+    <div id="tech-map"></div>
+
+    <div style="background:white;border-top:1px solid var(--border);">
+      <!-- STEPPER -->
+      <div class="stepper" id="map-stepper"></div>
+      <!-- ACTION -->
+      <div class="action-row" id="map-actions"></div>
+    </div>
+
+    <!-- Job info strip -->
+    <div style="margin:0 16px 12px;" id="map-job-strip"></div>
+  </div>
+
+  <!-- ── PAGE: บันทึกผล ── -->
+  <div class="page" id="page-form">
+    <div class="sec-header">
+      <div class="sec-title">📋 บันทึกผลการตรวจสอบ</div>
+      <div class="sec-sub" id="form-job-id">—</div>
+    </div>
+
+    <!-- ผลการตรวจ -->
+    <div style="padding:0 16px 8px;">
+      <div class="form-label">ผลการตรวจสอบโดยรวม</div>
+      <div class="result-row">
+        <div class="result-btn" id="res-pass" onclick="selectResult('pass')">✅<br>ผ่าน</div>
+        <div class="result-btn" id="res-fix"  onclick="selectResult('fix')">🔧<br>ต้องแก้ไข</div>
+        <div class="result-btn" id="res-fail" onclick="selectResult('fail')">❌<br>ไม่ผ่าน</div>
+      </div>
+    </div>
+
+    <!-- Checklist -->
+    <div style="padding:0 16px 4px;font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.5px;">รายการตรวจสอบ</div>
+    <div class="checklist" id="checklist"></div>
+
+    <div class="divider"></div>
+
+    <!-- ค่า Insulation -->
+    <div class="form-section">
+      <label class="form-label">ค่า Insulation Resistance (MΩ)</label>
+      <input class="form-input" id="f-insulation" type="number" step="0.1" placeholder="เช่น 100.0"/>
+      <label class="form-label">ค่า Earth Resistance (Ω)</label>
+      <input class="form-input" id="f-earth" type="number" step="0.1" placeholder="เช่น 2.5"/>
+      <label class="form-label">หมายเหตุ / ปัญหาที่พบ</label>
+      <textarea class="form-textarea" id="f-note" placeholder="ระบุปัญหา หรือข้อสังเกตุ..."></textarea>
+      <button class="btn btn-primary btn-block" style="margin-top:4px;" onclick="submitReport()">⚡ ส่งรายงาน IEE</button>
+    </div>
+  </div>
+
+  <!-- ── PAGE: ประวัติงาน ── -->
+  <div class="page" id="page-history">
+    <div class="sec-header">
+      <div class="sec-title">📂 ประวัติงาน</div>
+      <div class="sec-sub">งานที่เสร็จสิ้นแล้ว</div>
+    </div>
+    <div class="card" style="margin-bottom:0;border-radius:14px;">
+      <div id="history-list"></div>
+    </div>
+  </div>
+
+  <!-- ── PAGE: Profile ── -->
+  <div class="page" id="page-profile">
+    <div class="profile-hero">
+      <div class="profile-av">👷</div>
+      <div class="profile-name" id="prof-name">—</div>
+      <div class="profile-id" id="prof-id">รหัส —</div>
+      <div class="profile-license" id="prof-license">ใบอนุญาต —</div>
+    </div>
+    <div class="divider"></div>
+    <div style="background:white;">
+      <div class="profile-row">
+        <div class="profile-row-icon">🏢</div>
+        <div><div class="profile-row-label">สังกัด</div><div class="profile-row-val">แผนก ตน. กบฟ. · เขตลาดกระบัง</div></div>
+      </div>
+      <div class="profile-row">
+        <div class="profile-row-icon">📋</div>
+        <div><div class="profile-row-label">งานวันนี้</div><div class="profile-row-val" id="prof-jobs-today">—</div></div>
+      </div>
+      <div class="profile-row">
+        <div class="profile-row-icon">✅</div>
+        <div><div class="profile-row-label">งานเดือนนี้</div><div class="profile-row-val">38 งาน</div></div>
+      </div>
+      <div class="profile-row">
+        <div class="profile-row-icon">⭐</div>
+        <div><div class="profile-row-label">คะแนนเฉลี่ย</div><div class="profile-row-val">4.95 / 5.00</div></div>
+      </div>
+    </div>
+    <div class="divider"></div>
+    <div style="padding:16px;">
+      <button class="btn btn-outline btn-block" onclick="doLogout()">ออกจากระบบ</button>
+    </div>
+  </div>
+
+  <!-- BOTTOM NAV -->
+  <div class="bottom-nav">
+    <div class="bn-item active" id="bn-jobs" onclick="showPage('jobs');setBN('jobs')">
+      <span class="bn-icon">📋</span><span>งานของฉัน</span>
+      <span class="bn-dot" id="bn-dot-jobs"></span>
+    </div>
+    <div class="bn-item" id="bn-map" onclick="showPage('map');setBN('map');initMap()">
+      <span class="bn-icon">🗺️</span><span>นำทาง</span>
+    </div>
+    <div class="bn-item" id="bn-form" onclick="showPage('form');setBN('form')">
+      <span class="bn-icon">📝</span><span>บันทึกผล</span>
+    </div>
+    <div class="bn-item" id="bn-history" onclick="showPage('history');setBN('history')">
+      <span class="bn-icon">📂</span><span>ประวัติ</span>
+    </div>
+    <div class="bn-item" id="bn-profile" onclick="showPage('profile');setBN('profile')">
+      <span class="bn-icon">👷</span><span>โปรไฟล์</span>
+    </div>
+  </div>
+</div><!-- /app -->
+
+<!-- MODAL: JOB DETAIL -->
+<div class="modal-overlay" id="modal-job">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-head">
+      <div class="modal-title" id="modal-job-title">รายละเอียดงาน</div>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div id="modal-job-body"></div>
+  </div>
+</div>
+
+<div class="toast-wrap" id="toast-wrap"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.min.js"></script>
+<script>
+// ══════════════════════════════════════
+//  MOCK DATA
+// ══════════════════════════════════════
+var TECHS = {
+  '1234567':{name:'สิทธิพงษ์ หาญนอก', license:'กฟน. เลขที่ 00847', phone:'089-456-7890'},
+  '2345678':{name:'ประสิทธิ์ ทองดี',   license:'กฟน. เลขที่ 00912', phone:'081-234-5678'},
+};
+
+var STATUS_MAP = {
+  new:    {label:'รอเริ่มงาน',   cls:'badge-new'},
+  travel: {label:'กำลังเดินทาง',cls:'badge-travel'},
+  inspect:{label:'กำลังตรวจสอบ',cls:'badge-inspect'},
+  done:   {label:'เสร็จแล้ว',   cls:'badge-done'},
+};
+
+var STEP_ICONS = ['📋','🚗','🏠','🔍','✅'];
+var STEP_LABELS = ['รับงาน','เดินทาง','ถึงบ้าน','ตรวจสอบ','เสร็จ'];
+
+var jobs = [
+  {id:'EI-2025-0302', meter:'99123402', contract:'0169402BB',
+   cname:'นางสาวพิมพ์ใจ รัตนา', phone:'086-111-2222',
+   addr:'ซ.ลาดกระบัง 18 แขวงลาดกระบัง เขตลาดกระบัง กทม.',
+   lat:13.7250, lng:100.7550, type:'ตรวจสอบภายใน (IEE)',
+   status:'travel', stepIdx:1,
+   startTime:'10:00', endTime:'', note:'ลูกค้านัดไว้'},
+  {id:'EI-2025-0305', meter:'99123405', contract:'0169405EE',
+   cname:'นายประเสริฐ ดีงาม', phone:'087-333-4444',
+   addr:'ถ.ลาดกระบัง 55 แขวงลาดกระบัง เขตลาดกระบัง กทม.',
+   lat:13.7220, lng:100.7730, type:'ซ่อมระบบไฟฟ้า',
+   status:'new', stepIdx:0,
+   startTime:'', endTime:'', note:''},
+  {id:'EI-2025-0301', meter:'99123401', contract:'0169401AA',
+   cname:'นายสมศักดิ์ ปานทอง', phone:'085-555-6666',
+   addr:'ซ.ลาดกระบัง 11 แขวงลาดกระบัง เขตลาดกระบัง กทม.',
+   lat:13.7200, lng:100.7500, type:'ตรวจสอบภายใน (IEE)',
+   status:'done', stepIdx:4,
+   startTime:'08:15', endTime:'09:45', note:''},
+];
+
+var CHECK_ITEMS = [
+  'ตู้ MDB / ตู้ไฟหลัก',
+  'สายดิน (Earthing)',
+  'RCD / RCCB',
+  'เซอร์กิตเบรกเกอร์',
+  'Insulation Resistance',
+  'การต่อสายไฟ',
+];
+
+var checkState = {};
+var selectedResult = '';
+var currentUser = null;
+var currentJob = null;
+var techMap = null;
+var techMarker = null;
+var destMarker = null;
+var routeLine = null;
+var routeGlow = null;
+var cLat = 13.7240, cLng = 100.7680; // ตำแหน่งช่าง (จะ GPS จริง)
+var simTimer = null;
+
+// ══════════════════════════════════════
+//  LOGIN
+// ══════════════════════════════════════
+function doLogin(){
+  var empid = document.getElementById('inp-empid').value.trim();
+  var pass  = document.getElementById('inp-pass').value.trim();
+  var err   = document.getElementById('login-err');
+  if(empid.length !== 7){err.style.display='block';err.textContent='❌ รหัสพนักงานต้องมี 7 หลัก';return;}
+  var expected = empid.slice(-4);
+  if(pass !== expected){err.style.display='block';err.textContent='❌ รหัสผ่านไม่ถูกต้อง';return;}
+  err.style.display='none';
+  var tech = TECHS[empid] || {name:'พนักงาน #'+empid, license:'กฟน.', phone:''};
+  currentUser = {empid:empid, ...tech};
+  initApp();
+}
+
+function doLogout(){
+  currentUser = null;
+  document.getElementById('app').style.display='none';
+  document.getElementById('login-screen').style.display='flex';
+}
+
+// ══════════════════════════════════════
+//  INIT
+// ══════════════════════════════════════
+function initApp(){
+  document.getElementById('login-screen').style.display='none';
+  document.getElementById('app').style.display='block';
+
+  var now = new Date();
+  var hrs = now.getHours();
+  var greet = hrs<12?'อรุณสวัสดิ์ 🌅':hrs<17?'สวัสดีตอนบ่าย ☀️':'สวัสดีตอนเย็น 🌆';
+  document.getElementById('topbar-name').textContent = currentUser.name;
+  document.getElementById('jobs-greeting').textContent = greet + ' คุณ' + currentUser.name.split(' ')[0];
+  document.getElementById('jobs-date').textContent = now.toLocaleDateString('th-TH',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+
+  // profile
+  document.getElementById('prof-name').textContent = currentUser.name;
+  document.getElementById('prof-id').textContent = 'รหัสพนักงาน ' + currentUser.empid;
+  document.getElementById('prof-license').textContent = 'ใบอนุญาต ' + currentUser.license;
+
+  // set active job = first travel/new
+  currentJob = jobs.find(function(j){return j.status==='travel'||j.status==='inspect';}) || jobs[0];
+
+  // map page labels
+  updateMapInfo();
+
+  // checklist init
+  CHECK_ITEMS.forEach(function(c){checkState[c]=false;});
+  renderChecklist();
+
+  updateStats();
+  renderJobList();
+  renderHistory();
+  requestTechGPS();
+}
+
+function updateStats(){
+  var total = jobs.length;
+  var prog  = jobs.filter(function(j){return j.status==='travel'||j.status==='inspect';}).length;
+  var done  = jobs.filter(function(j){return j.status==='done';}).length;
+  document.getElementById('st-total').textContent = total;
+  document.getElementById('st-prog').textContent  = prog;
+  document.getElementById('st-done').textContent  = done;
+  document.getElementById('prof-jobs-today').textContent = total + ' งาน (เสร็จ ' + done + ')';
+  document.getElementById('bn-dot-jobs').style.display = prog > 0 ? 'block' : 'none';
+}
+
+// ══════════════════════════════════════
+//  JOB LIST
+// ══════════════════════════════════════
+function renderJobList(){
+  var el = document.getElementById('job-list');
+  el.innerHTML = '';
+  // Sort: travel/inspect first, new, done last
+  var order = {travel:0,inspect:1,new:2,done:3};
+  var sorted = jobs.slice().sort(function(a,b){return (order[a.status]||9)-(order[b.status]||9);});
+  sorted.forEach(function(j){
+    var isActive = j.status==='travel'||j.status==='inspect';
+    var div = document.createElement('div');
+    div.className = 'job-card' + (isActive?' active-job':'');
+    div.onclick = function(){openJobModal(j.id);};
+    div.innerHTML =
+      '<div class="job-card-head">'
+      +'<div><div class="job-num">'+j.id+'</div><div class="job-type">'+j.type+'</div></div>'
+      +'<span class="badge badge-'+j.status+'">'+STATUS_MAP[j.status].label+'</span>'
+      +'</div>'
+      +'<div class="job-body">'
+      +'<div class="job-row"><span class="job-icon">👤</span><div><div class="job-label">ลูกค้า</div><div class="job-val">'+j.cname+'</div></div></div>'
+      +'<div class="job-row"><span class="job-icon">📍</span><div><div class="job-label">ที่อยู่</div><div class="job-val">'+j.addr+'</div></div></div>'
+      +'</div>'
+      +'<div class="job-foot">'
+      +'<span class="job-meter">⚡ <b>'+j.meter+'</b> &nbsp;·&nbsp; 📄 '+j.contract+'</span>'
+      +(j.status!=='done'?'<button class="btn btn-primary btn-sm" onclick="event.stopPropagation();startJob(\''+j.id+'\')">'+(j.status==='new'?'🚗 เริ่มงาน':'📍 ดูแผนที่')+'</button>':'<span style="color:var(--green);font-size:12px;font-weight:700;">✅ '+j.endTime+'</span>')
+      +'</div>';
+    el.appendChild(div);
+  });
+}
+
+function startJob(id){
+  var j = jobs.find(function(x){return x.id===id;});
+  if(!j) return;
+  if(j.status==='new'){
+    j.status='travel'; j.stepIdx=1;
+    j.startTime=new Date().toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'});
+    toast('🚗','เริ่มเดินทางแล้ว!',j.id+' · '+j.cname);
+  }
+  currentJob = j;
+  updateMapInfo();
+  renderJobList();
+  updateStats();
+  showPage('map'); setBN('map');
+  initMap();
+}
+
+// ══════════════════════════════════════
+//  JOB MODAL
+// ══════════════════════════════════════
+function openJobModal(id){
+  var j = jobs.find(function(x){return x.id===id;});
+  if(!j) return;
+  document.getElementById('modal-job-title').textContent = j.id;
+  document.getElementById('modal-job-body').innerHTML =
+    '<div style="padding:0 18px 16px;">'
+    +'<div style="display:flex;gap:8px;align-items:center;margin-bottom:14px;">'
+    +'<span class="badge badge-'+j.status+'">'+STATUS_MAP[j.status].label+'</span>'
+    +'<span style="font-size:12px;color:var(--muted);">'+j.type+'</span></div>'
+    +row('⚡','รหัสเครื่องวัดฯ',j.meter)
+    +row('📄','บัญชีสัญญา',j.contract)
+    +row('👤','ลูกค้า',j.cname)
+    +row('📞','เบอร์โทร','<a href="tel:'+j.phone+'" style="color:var(--org);">'+j.phone+'</a>')
+    +row('📍','ที่อยู่',j.addr)
+    +(j.note?row('📝','หมายเหตุ',j.note):'')
+    +(j.status!=='done'
+      ?'<div style="display:flex;gap:10px;margin-top:16px;">'
+        +'<button class="btn btn-primary" style="flex:1;justify-content:center;" onclick="closeModal();startJob(\''+j.id+'\')">🚗 นำทาง</button>'
+        +'<button class="btn btn-outline" style="flex:1;justify-content:center;" onclick="closeModal();showPage(\'form\');setBN(\'form\');setFormJob(\''+j.id+'\')">📝 บันทึกผล</button>'
+       +'</div>'
+      :'')
+    +'</div>';
+  document.getElementById('modal-job').classList.add('show');
+}
+
+function row(icon,label,val){
+  return '<div style="display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);">'
+    +'<span style="font-size:14px;flex-shrink:0;">'+icon+'</span>'
+    +'<div><div style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.5px;">'+label+'</div>'
+    +'<div style="font-size:13px;color:var(--text);margin-top:2px;">'+val+'</div></div></div>';
+}
+
+function closeModal(){document.getElementById('modal-job').classList.remove('show');}
+document.getElementById('modal-job').addEventListener('click',function(e){if(e.target===this)closeModal();});
+
+// ══════════════════════════════════════
+//  MAP PAGE
+// ══════════════════════════════════════
+function updateMapInfo(){
+  if(!currentJob) return;
+  var j = currentJob;
+  document.getElementById('map-cname').textContent = j.cname + ' · ' + j.addr.split(' ')[0];
+  renderStepper(j.stepIdx);
+  renderMapActions(j);
+  // job strip
+  var strip = document.getElementById('map-job-strip');
+  if(strip) strip.innerHTML =
+    '<div style="background:white;border-radius:12px;border:1px solid var(--border);padding:10px 14px;margin-top:10px;">'
+    +'<div style="font-size:10px;font-weight:700;color:var(--muted);letter-spacing:0.5px;margin-bottom:6px;">ข้อมูลงาน</div>'
+    +'<div style="display:flex;gap:8px;flex-wrap:wrap;">'
+    +'<span style="font-size:12px;color:var(--text);"><b style="color:var(--org);">⚡ '+j.meter+'</b></span>'
+    +'<span style="color:var(--border);">|</span>'
+    +'<span style="font-size:12px;color:var(--muted);">📄 '+j.contract+'</span>'
+    +'<span style="color:var(--border);">|</span>'
+    +'<span style="font-size:12px;color:var(--muted);">📞 '+j.phone+'</span>'
+    +'</div></div>';
+}
+
+function renderStepper(idx){
+  var html = '';
+  for(var i=0;i<5;i++){
+    var cls = i<idx?'done':i===idx?'active':'pend';
+    var lbl = i===idx?'active-lbl':'';
+    html += '<div class="step"><div class="step-dot '+cls+'">'+(i<idx?'✓':STEP_ICONS[i])+'</div>'
+      +'<div class="step-label '+lbl+'">'+STEP_LABELS[i]+'</div></div>';
+    if(i<4) html += '<div class="step-line '+(i<idx?'done':'pend')+'"></div>';
+  }
+  document.getElementById('map-stepper').innerHTML = html;
+}
+
+function renderMapActions(j){
+  var el = document.getElementById('map-actions');
+  if(j.status==='done'){el.innerHTML='<div style="flex:1;text-align:center;color:var(--green);font-weight:700;padding:8px;">✅ งานเสร็จสิ้นแล้ว</div>';return;}
+  var nextLabel = ['—','🏠 ถึงบ้านลูกค้า','🔍 เริ่มตรวจสอบ','📋 บันทึกผล','—'][j.stepIdx]||'ถัดไป';
+  el.innerHTML =
+    '<button class="btn btn-outline" style="flex:1;justify-content:center;" onclick="callCustomer()">📞 โทรหาลูกค้า</button>'
+    +'<button class="btn btn-primary" style="flex:1;justify-content:center;" onclick="nextStep()">'+nextLabel+'</button>';
+}
+
+function nextStep(){
+  if(!currentJob) return;
+  var j = currentJob;
+  if(j.stepIdx>=4) return;
+  j.stepIdx++;
+  if(j.stepIdx===2) j.status='travel';
+  if(j.stepIdx===3) j.status='inspect';
+  if(j.stepIdx===4){
+    j.status='done';
+    j.endTime=new Date().toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'});
+    updateStats();
+    renderJobList();
+    renderHistory();
+    toast('✅','ถึงขั้นตอนสุดท้าย!','กรุณาบันทึกผลการตรวจสอบ');
+    showPage('form');setBN('form');setFormJob(j.id);
+    return;
+  }
+  renderStepper(j.stepIdx);
+  renderMapActions(j);
+  updateMapInfo();
+  updateStats();
+  renderJobList();
+  var msgs = ['','🚗 เริ่มเดินทาง','🏠 ถึงบ้านลูกค้า','🔍 เริ่มตรวจสอบ'];
+  toast(msgs[j.stepIdx]||'','อัปเดตสถานะ',j.id);
+}
+
+function callCustomer(){
+  if(currentJob) toast('📞','กำลังโทร...',currentJob.phone);
+}
+
+var mapInited = false;
+function initMap(){
+  if(mapInited) return;
+  mapInited = true;
+
+  techMap = L.map('tech-map',{center:[cLat,cLng],zoom:14,zoomControl:false,attributionControl:false});
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{subdomains:['a','b','c'],maxZoom:19}).addTo(techMap);
+
+  var cgIcon = L.divIcon({
+    className:'',
+    html:'<div style="width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,#ea6500,#fbbf24);border:2.5px solid white;box-shadow:0 2px 12px rgba(234,101,0,0.6);display:flex;align-items:center;justify-content:center;font-size:13px;">⚡</div>',
+    iconSize:[28,28],iconAnchor:[14,14]
+  });
+  var destIcon = L.divIcon({
+    className:'',
+    html:'<div style="text-align:center;"><div style="width:26px;height:26px;border-radius:7px;background:white;border:2.5px solid #ea6500;box-shadow:0 2px 10px rgba(234,101,0,0.4);display:flex;align-items:center;justify-content:center;font-size:13px;margin:0 auto;">🏠</div><div style="width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-top:8px solid #ea6500;margin:0 auto;"></div></div>',
+    iconSize:[26,34],iconAnchor:[13,34]
+  });
+
+  if(currentJob){
+    techMarker = L.marker([cLat,cLng],{icon:cgIcon}).addTo(techMap);
+    destMarker = L.marker([currentJob.lat,currentJob.lng],{icon:destIcon}).addTo(techMap).bindPopup(currentJob.cname);
+    fetchRoute();
+    techMap.fitBounds([[Math.min(cLat,currentJob.lat)-0.003,Math.min(cLng,currentJob.lng)-0.003],[Math.max(cLat,currentJob.lat)+0.003,Math.max(cLng,currentJob.lng)+0.003]],{paddingTopLeft:[20,10],paddingBottomRight:[20,10]});
+  }
+
+  // simulate tech movement
+  simTimer = setInterval(function(){
+    if(!currentJob||currentJob.status==='done') return;
+    var dlat = (currentJob.lat - cLat)*0.06;
+    var dlng = (currentJob.lng - cLng)*0.06;
+    cLat += dlat + (Math.random()-0.5)*0.0002;
+    cLng += dlng + (Math.random()-0.5)*0.0002;
+    if(techMarker) techMarker.setLatLng([cLat,cLng]);
+    var d = hdist(cLat,cLng,currentJob.lat,currentJob.lng);
+    document.getElementById('map-eta').textContent = Math.max(1,Math.round(d/0.4))+' นาที';
+    document.getElementById('map-dist').textContent = d<0.1?Math.round(d*1000)+' ม.':d.toFixed(1)+' กม.';
+  },2500);
+}
+
+var lastFetch = 0;
+function fetchRoute(){
+  var now = Date.now();
+  if(now-lastFetch<15000) return;
+  lastFetch = now;
+  if(!currentJob) return;
+  var url = 'https://valhalla1.openstreetmap.de/route';
+  var body = JSON.stringify({locations:[{lon:cLng,lat:cLat},{lon:currentJob.lng,lat:currentJob.lat}],costing:'auto',shape_match:'map_snap'});
+  fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:body})
+    .then(function(r){return r.json();})
+    .then(function(data){
+      if(!data.trip) return;
+      var coords = decodePolyline(data.trip.legs[0].shape);
+      var dur = data.trip.summary.time, dist = data.trip.summary.length*1000;
+      document.getElementById('map-eta').textContent = Math.max(1,Math.round(dur/60))+' นาที';
+      document.getElementById('map-dist').textContent = dist<1000?Math.round(dist)+' ม.':(dist/1000).toFixed(1)+' กม.';
+      var newGlow = L.polyline(coords,{color:'#fbbf24',weight:10,opacity:0.2,lineJoin:'round',lineCap:'round'}).addTo(techMap);
+      var newLine = L.polyline(coords,{color:'#ea6500',weight:5,opacity:0.9,lineJoin:'round',lineCap:'round'}).addTo(techMap);
+      if(routeGlow){try{techMap.removeLayer(routeGlow);}catch(e){}}
+      if(routeLine){try{techMap.removeLayer(routeLine);}catch(e){}}
+      routeGlow=newGlow; routeLine=newLine;
+    }).catch(function(){
+      if(routeLine){try{techMap.removeLayer(routeLine);}catch(e){}}
+      routeLine = L.polyline([[cLat,cLng],[currentJob.lat,currentJob.lng]],{color:'#ea6500',weight:4,opacity:0.8,dashArray:'10,6'}).addTo(techMap);
+    });
+}
+
+function decodePolyline(str,precision){
+  var index=0,lat=0,lng=0,coordinates=[],shift=0,result=0,byte=null,lc,lnc;
+  precision=Math.pow(10,precision||6);
+  while(index<str.length){
+    byte=null;shift=0;result=0;
+    do{byte=str.charCodeAt(index++)-63;result|=(byte&0x1f)<<shift;shift+=5;}while(byte>=0x20);
+    lc=((result&1)?~(result>>1):(result>>1));shift=result=0;
+    do{byte=str.charCodeAt(index++)-63;result|=(byte&0x1f)<<shift;shift+=5;}while(byte>=0x20);
+    lnc=((result&1)?~(result>>1):(result>>1));
+    lat+=lc;lng+=lnc;coordinates.push([lat/precision,lng/precision]);
+  }
+  return coordinates;
+}
+
+function hdist(a,b,c,d){
+  var R=6371,dL=(c-a)*Math.PI/180,dG=(d-b)*Math.PI/180;
+  var x=Math.sin(dL/2)*Math.sin(dL/2)+Math.cos(a*Math.PI/180)*Math.cos(c*Math.PI/180)*Math.sin(dG/2)*Math.sin(dG/2);
+  return R*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));
+}
+
+function requestTechGPS(){
+  if(!navigator.geolocation) return;
+  navigator.geolocation.getCurrentPosition(function(pos){
+    cLat = pos.coords.latitude;
+    cLng = pos.coords.longitude;
+    if(techMarker) techMarker.setLatLng([cLat,cLng]);
+    if(currentJob) fetchRoute();
+    toast('📍','รับ GPS สำเร็จ',cLat.toFixed(4)+', '+cLng.toFixed(4));
+  },function(){},{ enableHighAccuracy:true,timeout:8000 });
+  navigator.geolocation.watchPosition(function(pos){
+    cLat = pos.coords.latitude; cLng = pos.coords.longitude;
+    if(techMarker) techMarker.setLatLng([cLat,cLng]);
+  },null,{enableHighAccuracy:true,maximumAge:5000});
+}
+
+// ══════════════════════════════════════
+//  FORM / CHECKLIST
+// ══════════════════════════════════════
+function renderChecklist(){
+  var el = document.getElementById('checklist');
+  el.innerHTML = '';
+  CHECK_ITEMS.forEach(function(name){
+    var div = document.createElement('div');
+    div.className = 'check-item' + (checkState[name]?' checked':'');
+    div.onclick = function(){checkState[name]=!checkState[name];renderChecklist();};
+    div.innerHTML = '<div class="check-box">'+(checkState[name]?'✓':'')+'</div>'
+      +'<div class="check-name">'+name+'</div>'
+      +'<span class="badge '+(checkState[name]?'badge-done':'badge-new')+'" style="font-size:10px;">'+(checkState[name]?'ผ่าน':'ยังไม่ตรวจ')+'</span>';
+    el.appendChild(div);
+  });
+}
+
+function setFormJob(id){
+  var j = jobs.find(function(x){return x.id===id;});
+  if(j) document.getElementById('form-job-id').textContent = j.id + ' · ' + j.cname;
+}
+
+function selectResult(val){
+  selectedResult = val;
+  ['pass','fix','fail'].forEach(function(k){
+    var el = document.getElementById('res-'+k);
+    el.className = 'result-btn' + (k===val?' sel-'+k:'');
+  });
+}
+
+function submitReport(){
+  var checkedCount = Object.values(checkState).filter(Boolean).length;
+  if(!selectedResult){toast('❌','กรุณาเลือกผลการตรวจสอบ','');return;}
+  if(checkedCount < 3){toast('⚠️','กรุณาตรวจสอบอย่างน้อย 3 รายการ','ตรวจสอบแล้ว '+checkedCount+' รายการ');return;}
+  // mark current job done
+  if(currentJob && currentJob.status!=='done'){
+    currentJob.status='done'; currentJob.stepIdx=4;
+    currentJob.endTime=new Date().toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'});
+  }
+  updateStats(); renderJobList(); renderHistory();
+  toast('✅','ส่งรายงาน IEE สำเร็จ!','ระบบบันทึกแล้ว · Dispatcher รับทราบ');
+  // reset form
+  selectedResult='';
+  ['pass','fix','fail'].forEach(function(k){document.getElementById('res-'+k).className='result-btn';});
+  CHECK_ITEMS.forEach(function(c){checkState[c]=false;});
+  renderChecklist();
+  document.getElementById('f-insulation').value='';
+  document.getElementById('f-earth').value='';
+  document.getElementById('f-note').value='';
+  showPage('jobs'); setBN('jobs');
+}
+
+// ══════════════════════════════════════
+//  HISTORY
+// ══════════════════════════════════════
+function renderHistory(){
+  var el = document.getElementById('history-list');
+  var doneJobs = jobs.filter(function(j){return j.status==='done';});
+  if(doneJobs.length===0){
+    el.innerHTML='<div class="empty"><div class="empty-icon">📂</div><div class="empty-txt">ยังไม่มีประวัติงาน</div><div class="empty-sub">งานที่เสร็จแล้วจะแสดงที่นี่</div></div>';
+    return;
+  }
+  el.innerHTML = '';
+  doneJobs.forEach(function(j){
+    var div = document.createElement('div');
+    div.className = 'hist-item';
+    div.innerHTML = '<div class="hist-icon">✅</div>'
+      +'<div style="flex:1;min-width:0;">'
+      +'<div class="hist-id">'+j.id+'</div>'
+      +'<div class="hist-name" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+j.cname+'</div>'
+      +'<div class="hist-time">⚡ '+j.meter+' · '+j.type+'</div>'
+      +'</div>'
+      +'<div class="hist-right">'
+      +'<div style="font-size:11px;color:var(--green);font-weight:700;">'+j.endTime+'</div>'
+      +'<div style="font-size:10px;color:var(--muted);">'+j.startTime+' → '+j.endTime+'</div>'
+      +'</div>';
+    el.appendChild(div);
+  });
+}
+
+// ══════════════════════════════════════
+//  NAV
+// ══════════════════════════════════════
+function setBN(name){
+  document.querySelectorAll('.bn-item').forEach(function(b){b.classList.remove('active');});
+  var el = document.getElementById('bn-'+name);
+  if(el) el.classList.add('active');
+}
+
+function showPage(name){
+  document.querySelectorAll('.page').forEach(function(p){p.classList.remove('active');});
+  document.getElementById('page-'+name).classList.add('active');
+  setBN(name);
+  if(name==='map'){
+    setTimeout(function(){if(techMap)techMap.invalidateSize();},200);
+  }
+}
+
+// ══════════════════════════════════════
+//  TOAST
+// ══════════════════════════════════════
+function toast(icon,msg,sub){
+  var wrap = document.getElementById('toast-wrap');
+  var el = document.createElement('div');
+  el.className = 'toast-item';
+  el.innerHTML = '<span style="font-size:18px;">'+icon+'</span><div><div class="toast-msg">'+msg+'</div><div class="toast-sub">'+sub+'</div></div>';
+  wrap.appendChild(el);
+  setTimeout(function(){el.style.opacity='0';el.style.transition='opacity 0.3s';setTimeout(function(){el.remove();},300);},3000);
+}
+</script>
+</body>
+</html>
